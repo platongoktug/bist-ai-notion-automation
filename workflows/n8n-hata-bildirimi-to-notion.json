@@ -1,0 +1,94 @@
+{
+  "name": "n8n Hata Bildirimi → Notion",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a0ed98a0-ead4-45cb-b258-387623eeebdc",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "title": "⚠️ n8n Otomasyon Hatası",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Durum|status",
+              "statusValue": "Not started"
+            },
+            {
+              "key": "Öncelik|select",
+              "selectValue": "Yüksek"
+            },
+            {
+              "key": "Tarih|date",
+              "date": "={{ $now.toISO() }}"
+            },
+            {
+              "key": "Proje|select",
+              "selectValue": "Kişisel Komuta Merkezi"
+            },
+            {
+              "key": "Alan|select",
+              "selectValue": "Kişisel"
+            }
+          ]
+        },
+        "blockUi": {
+          "blockValues": [
+            {
+              "textContent": "={{ 'Workflow: ' + ($json.workflow?.name || 'Bilinmiyor') + '\\nHata: ' + ($json.execution?.error?.message || $json.error?.message || 'Ayrıntı yok') + '\\nExecution: ' + ($json.execution?.url || '') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "56e41f85-0726-4213-89a6-c4d28c516aaa",
+      "name": "Create a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Create a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "active": false,
+  "tags": [],
+  "pinData": {}
+}

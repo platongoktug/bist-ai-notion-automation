@@ -1,0 +1,265 @@
+{
+  "name": "BIST Fiyat Alarmı → Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "triggerAtMinute": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "de726ba8-008b-4731-bcc9-9c2af05dfb70",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "key": "İzleme Aktif|checkbox",
+              "condition": "equals",
+              "checkboxValue": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "9ae175bf-9898-4ed3-ab34-4799788145f4",
+      "name": "isse Temel Analiz",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://scanner.tradingview.com/turkey/scan",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  {\n    symbols: {\n      tickers: ['BIST:' + $json.name],\n      query: { types: [] }\n    },\n    columns: [\n      'name',\n      'close',\n      'change',\n      'change_abs',\n      'volume'\n    ]\n  }\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "263d5c64-e37b-4dae-9ff0-231d0ce4cfbe",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const tv = $input.first().json;\nconst hisse = $('isse Temel Analiz').first().json;\n\nconst satir = tv.data?.[0];\nconst d = satir?.d;\n\nif (!d || d.length < 5) {\n  throw new Error('TradingView fiyat verisi bulunamadı.');\n}\n\nconst sonFiyat = Number(d[1]);\nconst gunlukDegisimYuzde = Number(d[2]);\nconst gunlukDegisimTutar = Number(d[3]);\nconst hacim = Number(d[4]);\n\nconst alarmAlti = Number(hisse.property_alarm_altı);\nconst alarmUstu = Number(hisse.property_alarm_üstü);\n\nlet fiyatSinyali = 'Normal';\n\nif (Number.isFinite(alarmAlti) && sonFiyat <= alarmAlti) {\n  fiyatSinyali = 'Alt Alarm';\n} else if (Number.isFinite(alarmUstu) && sonFiyat >= alarmUstu) {\n  fiyatSinyali = 'Üst Alarm';\n}\n\nreturn [{\n  json: {\n    pageUrl: hisse.url,\n    hisse: hisse.name,\n    sonFiyat,\n    gunlukDegisimYuzde,\n    gunlukDegisimTutar,\n    hacim,\n    alarmAlti,\n    alarmUstu,\n    fiyatSinyali,\n    fiyatKontrolTarihi: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "269fcf08-6a15-4b4a-a85d-f7415e9627a2",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.pageUrl }}",
+          "mode": "url"
+        },
+        "title": "={{ $json.hisse + ' Fiyat Alarmı - ' + $json.fiyatSinyali }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "8809d0d1-49fe-4302-8f07-1f22475b8ac7",
+      "name": "Create a page",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "14b6ab32-8c41-4485-bb08-a7e05e6f1007",
+              "leftValue": "={{ $json.fiyatSinyali }}",
+              "rightValue": "Normal",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        0
+      ],
+      "id": "2c37d741-b684-4cec-a8c7-aa8f6a0b2c2d",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "update",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.pageUrl }}",
+          "mode": "url"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Son Fiyat|number",
+              "numberValue": "={{ $json.sonFiyat }}"
+            },
+            {
+              "key": "Fiyat Sinyali|select",
+              "selectValue": "={{ $json.fiyatSinyali }}"
+            },
+            {
+              "key": "Fiyat Kontrol Tarihi|date",
+              "range": "={{ $json.fiyatKontrolTarihi }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1168,
+        144
+      ],
+      "id": "77d67035-50d6-4719-aa93-57163e29d4ee",
+      "name": "Update a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "isse Temel Analiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "isse Temel Analiz": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create a page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "active": false,
+  "tags": [],
+  "pinData": {}
+}

@@ -1,0 +1,104 @@
+{
+  "name": "Haber Takibi → Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "feedUrl": "https://news.mit.edu/rss/topic/artificial-intelligence2"
+      },
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [
+        144,
+        48
+      ],
+      "id": "851ea2e8-beb2-4384-9229-40f77391dfbc",
+      "name": "RSS Feed Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "title": "={{ $json.title }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Kaynak|url",
+              "urlValue": "={{ $json.link }}"
+            },
+            {
+              "key": "Yayın Tarihi|date",
+              "date": "={{ $json.isoDate }}"
+            },
+            {
+              "key": "Kategori|select",
+              "selectValue": "YZ"
+            },
+            {
+              "key": "Durum|status",
+              "statusValue": "Not started"
+            },
+            {
+              "key": "YZ Özeti|rich_text",
+              "textContent": "={{ $json.contentSnippet }}"
+            },
+            {
+              "key": "Önem|select",
+              "selectValue": "Orta"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        368,
+        48
+      ],
+      "id": "f3a16e27-9fb4-4440-85ab-3e8f39d57247",
+      "name": "Create a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "RSS Feed Trigger": {
+      "main": [
+        [
+          {
+            "node": "Create a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Vqsyt3YE6pWkuOO8",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timeSavedPerExecution": 3
+  },
+  "active": false,
+  "tags": [],
+  "pinData": {}
+}

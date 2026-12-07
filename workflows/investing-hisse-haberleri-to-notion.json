@@ -1,0 +1,272 @@
+{
+  "name": "Investing Hisse Haberleri → Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "feedUrl": "https://tr.investing.com/rss/stock.rss"
+      },
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [
+        144,
+        48
+      ],
+      "id": "b10e55a8-3fac-47d6-ae81-94a056a664e0",
+      "name": "RSS Feed Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "title": "={{ $('Filter').first().json.title }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Kaynak|url",
+              "urlValue": "={{ $('Filter').first().json.link }}"
+            },
+            {
+              "key": "Yayın Tarihi|date",
+              "date": "={{ $('Filter').first().json.isoDate }}"
+            },
+            {
+              "key": "Kategori|select",
+              "selectValue": "Borsa"
+            },
+            {
+              "key": "Durum|status",
+              "statusValue": "Not started"
+            },
+            {
+              "key": "YZ Özeti|rich_text",
+              "textContent": "={{ (() => {\n  const analiz = JSON.parse($json.message.content);\n  return 'Özet: ' + analiz.ozet +\n    '\\nEtki: ' + analiz.etki +\n    '\\nEtkilenenler: ' + analiz.etkilenenler +\n    '\\nGerekçe: ' + analiz.gerekce;\n})() }}"
+            },
+            {
+              "key": "Önem|select",
+              "selectValue": "={{ JSON.parse($json.message.content).onem }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1264,
+        48
+      ],
+      "id": "ce076118-becd-475f-9d3a-67de08df94da",
+      "name": "Create a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "55f8678e-fe7c-46f8-934a-45ebbb3ce4dd",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "bist|borsa|hisse|şirket|endeks|tcmb|spk|kap|halka arz|temettü|bilanço|finansal sonuç|faiz|enflasyon|döviz|dolar|euro|altın",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        368,
+        48
+      ],
+      "id": "a07f257e-8b13-4f0a-87bf-5a0e13180831",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "limit": 1,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "key": "Kaynak|url",
+              "condition": "equals",
+              "richTextValue": "={{ $json.link }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        592,
+        48
+      ],
+      "id": "c639f4e2-d40a-4b34-88c3-d4d9a9199ab6",
+      "name": "Get many database pages",
+      "alwaysOutputData": true,
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "91bf31ae-6875-4043-8ede-39deb4d5fa74",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        816,
+        48
+      ],
+      "id": "d54ed0e0-a875-4d7e-9a62-247e876fe37a",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  model: 'qwen3.5:4b',\n  stream: false,\n  think: false,\n  format: {\n    type: 'object',\n    properties: {\n      ozet: {\n        type: 'string'\n      },\n      etki: {\n        type: 'string',\n        enum: ['Olumlu', 'Olumsuz', 'Nötr']\n      },\n      etkilenenler: {\n        type: 'string'\n      },\n      onem: {\n        type: 'string',\n        enum: ['Düşük', 'Orta', 'Yüksek']\n      },\n      gerekce: {\n        type: 'string'\n      }\n    },\n    required: ['ozet', 'etki', 'etkilenenler', 'onem', 'gerekce'],\n    additionalProperties: false\n  },\n  messages: [\n    {\n      role: 'system',\n      content: 'Sen Türkçe finans haberlerini analiz eden tarafsız bir karar destek asistanısın. Yalnızca verilen başlık ve metni kullan; dış doğrulama yapma, bilgi uydurma ve yatırım tavsiyesi verme. Hiçbir alanı boş bırakma. Metin başlıkla aynıysa veya ayrıntı yoksa özette başlığı sade ve anlaşılır tek cümle olarak yeniden yaz. Etkilenen şirket açıkça belirtilmiyorsa başlığa göre ilgili sektör, BIST şirketleri veya genel piyasa yaz. Yeterli kanıt yoksa etkiyi Nötr ve önemi Orta seç. Gerekçede analiz yalnızca başlığa dayanıyorsa bunu açıkça belirt.'\n    },\n    {\n      role: 'user',\n      content:\n        'Başlık: ' + $('Filter').first().json.title +\n        '\\nMetin: ' +\n        (\n          $('Filter').first().json.contentSnippet ||\n          $('Filter').first().json.content ||\n          $('Filter').first().json.title\n        )\n    }\n  ]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        48
+      ],
+      "id": "02e61fe4-86f9-4a58-9ac1-120bfff99064",
+      "name": "Qwen Haber Analizi"
+    }
+  ],
+  "connections": {
+    "RSS Feed Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Get many database pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many database pages": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Qwen Haber Analizi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qwen Haber Analizi": {
+      "main": [
+        [
+          {
+            "node": "Create a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Vqsyt3YE6pWkuOO8",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timeSavedPerExecution": 3
+  },
+  "active": false,
+  "tags": [],
+  "pinData": {}
+}

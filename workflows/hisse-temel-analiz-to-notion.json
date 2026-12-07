@@ -1,0 +1,434 @@
+{
+  "name": "Hisse Temel Analiz → Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6,
+              "triggerAtMinute": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c93c8ecd-8496-44ab-bce6-453b001b1739",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "key": "Analiz Talebi|checkbox",
+              "condition": "equals",
+              "checkboxValue": true
+            },
+            {
+              "key": "Analiz Durumu|status",
+              "condition": "equals",
+              "optionValue": "Bekliyor"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "00e2c83d-910c-4732-b517-75da19ce8e43",
+      "name": "Get many database pages",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "update",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.url }}",
+          "mode": "url"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Analiz Durumu|status",
+              "statusValue": "Veri Toplanıyor"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        672,
+        0
+      ],
+      "id": "af466edc-9a65-424c-a794-9803bc36b179",
+      "name": "Update a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://scanner.tradingview.com/turkey/scan",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  symbols: {\n    tickers: ['BIST:' + $json.name],\n    query: { types: [] }\n  },\n  columns: [\n    'name',\n    'description',\n    'sector',\n    'close',\n    'market_cap_basic',\n    'price_earnings_ttm',\n    'price_book_fq',\n    'enterprise_value_ebitda_ttm',\n    'return_on_equity_fq',\n    'net_margin_ttm'\n  ]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        0
+      ],
+      "id": "cd19acd7-e1af-4b43-b8d4-c310d98d5835",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item, index) => {\n  const satir = item.json.data?.[0];\n  const d = satir?.d;\n\n  if (!d || d.length < 10) {\n    throw new Error('TradingView bu hisse için yeterli temel veri döndürmedi.');\n  }\n\n  return {\n    json: {\n      hisse: d[0],\n      sirketAdi: d[1],\n      sektor: d[2],\n      sonFiyat: d[3],\n      piyasaDegeri: d[4],\n      fk: d[5],\n      pddd: d[6],\n      fdFavok: d[7],\n      roeYuzde: d[8],\n      netKarMarjiYuzde: d[9],\n      veriKaynagi:\n        'https://www.tradingview.com/symbols/BIST-' + d[0] + '/',\n      veriTarihi: new Date().toISOString()\n    },\n    pairedItem: { item: index }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "6a922971-0dc5-4097-8e6c-77fb1329a67c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "update",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $('Get many database pages').item.json.url }}",
+          "mode": "url"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Şirket Adı|rich_text",
+              "textContent": "={{ $json.sirketAdi }}"
+            },
+            {
+              "key": "Sektör|select",
+              "selectValue": "={{ $json.sektor }}"
+            },
+            {
+              "key": "Son Fiyat|number",
+              "numberValue": "={{ $json.sonFiyat }}"
+            },
+            {
+              "key": "Piyasa Değeri|number",
+              "numberValue": "={{ $json.piyasaDegeri }}"
+            },
+            {
+              "key": "F/K|number",
+              "numberValue": "={{ $json.fk }}"
+            },
+            {
+              "key": "FD/FAVÖK|number",
+              "numberValue": "={{ $json.fdFavok }}"
+            },
+            {
+              "key": "ROE Yüzde|number",
+              "numberValue": "={{ $json.roeYuzde }}"
+            },
+            {
+              "key": "Net Kar Marjı Yüzde|number",
+              "numberValue": "={{ $json.netKarMarjiYuzde }}"
+            },
+            {
+              "key": "Veri Kaynağı|url",
+              "urlValue": "={{ $json.veriKaynagi }}"
+            },
+            {
+              "key": "Veri Tarihi|date",
+              "range": "={{ $json.veriTarihi }}"
+            },
+            {
+              "key": "Para Birimi|select",
+              "selectValue": "TL"
+            },
+            {
+              "key": "Veri Ölçeği|select",
+              "selectValue": "Birim"
+            },
+            {
+              "key": "Analiz Durumu|status",
+              "statusValue": "Veri Toplanıyor"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "983bdc72-3b97-44fb-8862-c869833d9926",
+      "name": "Piyasa Verilerini Notion'a Yaz",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  model: 'qwen3.5:4b',\n  stream: false,\n  think: false,\n\n  format: {\n    type: 'object',\n    properties: {\n      ozet: {\n        type: 'string'\n      },\n      degerleme: {\n        type: 'string'\n      },\n      karlilik: {\n        type: 'string'\n      },\n      veri_sinirlari: {\n        type: 'string'\n      },\n      temel_analiz_puani: {\n        type: 'integer'\n      },\n      risk_seviyesi: {\n        type: 'string',\n        enum: ['Düşük', 'Orta', 'Yüksek', 'Kritik']\n      },\n      gerekce: {\n        type: 'string'\n      }\n    },\n    required: [\n      'ozet',\n      'degerleme',\n      'karlilik',\n      'veri_sinirlari',\n      'temel_analiz_puani',\n      'risk_seviyesi',\n      'gerekce'\n    ]\n  },\n\n  messages: [\n    {\n      role: 'system',\n      content:\n        'Sen Türkçe finansal karar destek asistanısın. Yatırım tavsiyesi, al-sat-tut önerisi veya hedef fiyat verme. Yalnızca sağlanan verileri kullan. PD/DD, Piyasa Değeri/Defter Değeridir; borç/özsermaye oranı değildir. FD/FAVÖK, Firma Değeri/FAVÖK oranıdır; faiz yükü veya faiz karşılama oranı değildir. F/K, fiyat/kazanç oranıdır. ROE özsermaye kârlılığıdır. Net kâr marjı satışlardan elde edilen net kâr oranıdır. Borçluluk, likidite, faiz yükü, büyüme, temettü, geçmiş performans veya sektör ortalaması hakkında veri verilmediyse çıkarım yapma. Puanı ve risk seviyesini değiştirme. Yalnızca istenen JSON nesnesini döndür.'\n    },\n    {\n      role: 'user',\n      content:\n        'Aşağıdaki piyasa verilerini kısa ve ihtiyatlı biçimde değerlendir:\\n' +\n        'Hisse: ' + $('Code in JavaScript').first().json.hisse + '\\n' +\n        'Şirket: ' + $('Code in JavaScript').first().json.sirketAdi + '\\n' +\n        'Sektör: ' + $('Code in JavaScript').first().json.sektor + '\\n' +\n        'Son fiyat: ' + $('Code in JavaScript').first().json.sonFiyat + '\\n' +\n        'Piyasa değeri: ' + $('Code in JavaScript').first().json.piyasaDegeri + '\\n' +\n        'F/K: ' + $('Code in JavaScript').first().json.fk + '\\n' +\n        'PD/DD: ' + $('Code in JavaScript').first().json.pddd + '\\n' +\n        'FD/FAVÖK: ' + $('Code in JavaScript').first().json.fdFavok + '\\n' +\n        'ROE yüzde: ' + $('Code in JavaScript').first().json.roeYuzde + '\\n' +\n        'Net kâr marjı yüzde: ' + $('Code in JavaScript').first().json.netKarMarjiYuzde + '\\n' +\n        'Deterministik temel analiz puanı: ' + $('Code in JavaScript').first().json.temelAnalizPuani + '\\n' +\n        'Deterministik risk seviyesi: ' + $('Code in JavaScript').first().json.riskSeviyesi + '\\n\\n' +\n        'temel_analiz_puani ve risk_seviyesi alanlarını yukarıdaki değerlerle aynen döndür. Eksik bilanço verilerini veri_sinirlari alanında açıkça belirt.'\n    }\n  ],\n\n  options: {\n    temperature: 0,\n    num_predict: 700\n  }\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "a214a7d8-f2d7-4fdf-9ec7-66feb4e1c51c",
+      "name": "Qwen Temel Analiz"
+    },
+    {
+      "parameters": {
+        "jsCode": "const qwenCevabi = $input.first().json;\nconst piyasa = $('Code in JavaScript').first().json;\n\nlet analiz;\n\ntry {\n  let hamMetin = qwenCevabi.message?.content ?? '{}';\n\n  hamMetin = hamMetin\n    .replace(/^```json\\s*/i, '')\n    .replace(/^```\\s*/i, '')\n    .replace(/\\s*```$/i, '')\n    .trim();\n\n  analiz = JSON.parse(hamMetin);\n} catch (error) {\n  throw new Error(\n    'Qwen çıktısı geçerli JSON değil: ' + error.message\n  );\n}\n\nconst fk = Number(piyasa.fk);\nconst pddd = Number(piyasa.pddd);\nconst fdFavok = Number(piyasa.fdFavok);\nconst roeYuzde = Number(piyasa.roeYuzde);\nconst netKarMarjiYuzde = Number(piyasa.netKarMarjiYuzde);\n\nlet puan = 50;\n\nif (roeYuzde >= 20) puan += 15;\nelse if (roeYuzde >= 10) puan += 10;\nelse if (roeYuzde > 0) puan += 5;\nelse puan -= 15;\n\nif (netKarMarjiYuzde >= 15) puan += 10;\nelse if (netKarMarjiYuzde >= 5) puan += 5;\nelse if (netKarMarjiYuzde > 0) puan += 2;\nelse puan -= 10;\n\nif (fk > 0 && fk <= 10) puan += 8;\nelse if (fk <= 20) puan += 4;\nelse if (fk > 30) puan -= 5;\nelse if (fk <= 0) puan -= 10;\n\nif (pddd > 0 && pddd <= 1) puan += 7;\nelse if (pddd <= 2) puan += 3;\nelse if (pddd > 4) puan -= 5;\nelse if (pddd <= 0) puan -= 7;\n\nif (fdFavok > 0 && fdFavok <= 6) puan += 10;\nelse if (fdFavok <= 10) puan += 5;\nelse if (fdFavok > 15) puan -= 5;\nelse if (fdFavok <= 0) puan -= 10;\n\n// Resmî bilanço verileri henüz bulunmadığı için ihtiyat payı\npuan -= 10;\n\nconst temelAnalizPuani = Math.max(\n  0,\n  Math.min(100, Math.round(puan))\n);\n\nlet riskSeviyesi;\n\nif (temelAnalizPuani >= 75) {\n  riskSeviyesi = 'Orta';\n} else if (temelAnalizPuani >= 25) {\n  riskSeviyesi = 'Yüksek';\n} else {\n  riskSeviyesi = 'Kritik';\n}\n\nconst yzDegerlendirmesi = [\n  'Özet: ' + (analiz.ozet || 'Üretilemedi.'),\n  'Değerleme: ' + (analiz.degerleme || 'Üretilemedi.'),\n  'Kârlılık: ' + (analiz.karlilik || 'Üretilemedi.'),\n  'Veri sınırları: ' + (\n    analiz.veri_sinirlari ||\n    'Resmî bilanço verileri henüz bulunmuyor.'\n  ),\n  'Gerekçe: ' + (analiz.gerekce || 'Üretilemedi.')\n].join('\\n\\n');\n\nreturn [\n  {\n    json: {\n      pageUrl: $('Get many database pages').first().json.url,\n      hisse: piyasa.hisse,\n      temelAnalizPuani,\n      riskSeviyesi,\n      yzDegerlendirmesi,\n      sonGuncelleme: new Date().toISOString()\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        0
+      ],
+      "id": "2c66790a-410d-46d3-9e04-d7be2f1c49fb",
+      "name": "Qwen Çıktısını Doğrula"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "update",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.pageUrl }}",
+          "mode": "url"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "YZ Değerlendirmesi|rich_text",
+              "textContent": "={{ $json.yzDegerlendirmesi }}"
+            },
+            {
+              "key": "Temel Analiz Puanı|number",
+              "numberValue": "={{ $json.temelAnalizPuani }}"
+            },
+            {
+              "key": "Risk Seviyesi|select",
+              "selectValue": "={{ $json.riskSeviyesi }}"
+            },
+            {
+              "key": "Analiz Durumu|status",
+              "statusValue": "Tamamlandı"
+            },
+            {
+              "key": "Son Güncelleme|date",
+              "range": "={{ $json.sonGuncelleme }}"
+            },
+            {
+              "key": "Analiz Talebi|checkbox"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1776,
+        0
+      ],
+      "id": "4fec334b-f5e0-4661-bd78-858fd8e0f247",
+      "name": "Update a database page1",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "8ad410a9-5269-4c59-bfc7-3cf14a6b3c35",
+      "name": "Loop Over Items"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many database pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many database pages": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a database page": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Piyasa Verilerini Notion'a Yaz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Piyasa Verilerini Notion'a Yaz": {
+      "main": [
+        [
+          {
+            "node": "Qwen Temel Analiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qwen Temel Analiz": {
+      "main": [
+        [
+          {
+            "node": "Qwen Çıktısını Doğrula",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qwen Çıktısını Doğrula": {
+      "main": [
+        [
+          {
+            "node": "Update a database page1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Update a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a database page1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "active": false,
+  "tags": [],
+  "pinData": {}
+}

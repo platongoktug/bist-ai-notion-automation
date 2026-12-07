@@ -1,0 +1,243 @@
+{
+  "name": "Borsa Haber Takibi → Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "feedUrl": "https://news.google.com/rss/search?q=%28%22Borsa+%C4%B0stanbul%22+OR+%22BIST+100%22+OR+%22KAP+bildirimi%22+OR+%22SPK+b%C3%BClteni%22+OR+%22TCMB%22%29&hl=tr&gl=TR&ceid=TR:tr"
+      },
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [
+        144,
+        48
+      ],
+      "id": "19841408-29c2-4f92-9ad5-b69889dd7b62",
+      "name": "RSS Feed Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "title": "={{ $('Filter').first().json.title }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Kaynak|url",
+              "urlValue": "={{ $('Filter').first().json.link }}"
+            },
+            {
+              "key": "Yayın Tarihi|date",
+              "date": "={{ $('Filter').first().json.isoDate }}"
+            },
+            {
+              "key": "Kategori|select",
+              "selectValue": "Borsa"
+            },
+            {
+              "key": "Durum|status",
+              "statusValue": "Not started"
+            },
+            {
+              "key": "YZ Özeti|rich_text",
+              "textContent": "={{ $('Filter').first().json.contentSnippet || $('Filter').first().json.content || $('Filter').first().json.title }}"
+            },
+            {
+              "key": "Önem|select",
+              "selectValue": "Orta"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1040,
+        48
+      ],
+      "id": "6bd1520b-6dc3-4148-9ad6-c5662e1478fd",
+      "name": "Create a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3cb26519-dfad-4d3e-97d5-fedb1b4f1ba5",
+              "leftValue": "={{ ($json.title || '').toLowerCase() }}",
+              "rightValue": "bist|borsa|hisse|şirket|endeks|tcmb|spk|kap|halka arz|temettü|bilanço|finansal sonuç|faiz|enflasyon|döviz|dolar|euro|altın",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        368,
+        48
+      ],
+      "id": "a84ff0f6-1b4f-477c-b912-e6321165e521",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "dataSourceId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "limit": 1,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "key": "Kaynak|url",
+              "condition": "equals",
+              "richTextValue": "={{ $json.link }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        592,
+        48
+      ],
+      "id": "35765575-1264-4328-b53d-d940b3ab4848",
+      "name": "Get many database pages",
+      "alwaysOutputData": true,
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3a8e0b2a-2efc-4917-8ead-a668794b2038",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        816,
+        48
+      ],
+      "id": "c2002b71-3750-4739-a706-fa126c2faea5",
+      "name": "If"
+    }
+  ],
+  "connections": {
+    "RSS Feed Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Get many database pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many database pages": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Vqsyt3YE6pWkuOO8",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timeSavedPerExecution": 3
+  },
+  "active": false,
+  "tags": [],
+  "pinData": {}
+}
