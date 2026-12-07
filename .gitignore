@@ -1,6 +1,8 @@
 .env
+notion-ids.local.json
 *.sqlite
 *.sqlite-*
+*.tgz
 n8nEventLog*.log
 node_modules/
 .DS_Store

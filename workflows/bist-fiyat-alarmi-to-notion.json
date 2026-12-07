@@ -6,20 +6,20 @@
         "rule": {
           "interval": [
             {
-              "field": "hours",
-              "triggerAtMinute": 5
+              "field": "cronExpression",
+              "expression": "5 10-18 * * 1-5"
             }
           ]
         }
       },
       "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.3,
+      "typeVersion": 1.2,
       "position": [
         0,
         0
       ],
-      "id": "de726ba8-008b-4731-bcc9-9c2af05dfb70",
-      "name": "Schedule Trigger"
+      "id": "b7e1-0013-4a1b-9c2d-01a25294ffdd",
+      "name": "Seans Saatlerinde"
     },
     {
       "parameters": {
@@ -41,7 +41,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "returnAll": true
       },
       "type": "n8n-nodes-base.notion",
       "typeVersion": 3,
@@ -50,13 +51,14 @@
         0
       ],
       "id": "9ae175bf-9898-4ed3-ab34-4799788145f4",
-      "name": "isse Temel Analiz",
+      "name": "İzlenen Hisseler",
       "credentials": {
         "notionApi": {
           "id": "REPLACE_ME",
           "name": "Notion account"
         }
-      }
+      },
+      "alwaysOutputData": false
     },
     {
       "parameters": {
@@ -64,21 +66,27 @@
         "url": "https://scanner.tradingview.com/turkey/scan",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{\n  {\n    symbols: {\n      tickers: ['BIST:' + $json.name],\n      query: { types: [] }\n    },\n    columns: [\n      'name',\n      'close',\n      'change',\n      'change_abs',\n      'volume'\n    ]\n  }\n}}",
-        "options": {}
+        "jsonBody": "={{ ({ symbols: { tickers: $('İzlenen Hisseler').all().map(i => 'BIST:' + i.json.name), query: { types: [] } }, columns: ['name','close','change','change_abs','volume','RSI'] }) }}",
+        "options": {
+          "timeout": 30000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
+      "typeVersion": 4.2,
       "position": [
         448,
         0
       ],
-      "id": "263d5c64-e37b-4dae-9ff0-231d0ce4cfbe",
-      "name": "HTTP Request"
+      "id": "b7e1-0014-4a1b-9c2d-01a25294ffdd",
+      "name": "TradingView Fiyatları",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "jsCode": "const tv = $input.first().json;\nconst hisse = $('isse Temel Analiz').first().json;\n\nconst satir = tv.data?.[0];\nconst d = satir?.d;\n\nif (!d || d.length < 5) {\n  throw new Error('TradingView fiyat verisi bulunamadı.');\n}\n\nconst sonFiyat = Number(d[1]);\nconst gunlukDegisimYuzde = Number(d[2]);\nconst gunlukDegisimTutar = Number(d[3]);\nconst hacim = Number(d[4]);\n\nconst alarmAlti = Number(hisse.property_alarm_altı);\nconst alarmUstu = Number(hisse.property_alarm_üstü);\n\nlet fiyatSinyali = 'Normal';\n\nif (Number.isFinite(alarmAlti) && sonFiyat <= alarmAlti) {\n  fiyatSinyali = 'Alt Alarm';\n} else if (Number.isFinite(alarmUstu) && sonFiyat >= alarmUstu) {\n  fiyatSinyali = 'Üst Alarm';\n}\n\nreturn [{\n  json: {\n    pageUrl: hisse.url,\n    hisse: hisse.name,\n    sonFiyat,\n    gunlukDegisimYuzde,\n    gunlukDegisimTutar,\n    hacim,\n    alarmAlti,\n    alarmUstu,\n    fiyatSinyali,\n    fiyatKontrolTarihi: new Date().toISOString()\n  }\n}];"
+        "jsCode": "// Tüm izlenen hisseler için sinyal hesapla (tek TradingView isteği)\nconst satirlar = {};\nfor (const r of ($input.first().json.data || [])) satirlar[r.d[0]] = r.d;\nconst bugun = $now.toFormat('yyyy-MM-dd');\nconst sonuc = [];\nfor (const item of $('İzlenen Hisseler').all()) {\n  const h = item.json;\n  const d = satirlar[h.name];\n  if (!d) continue; // TradingView bu kodu bulamadı\n  const sonFiyat = Number(d[1]);\n  const alt = Number(h['property_alarm_altı']);\n  const ust = Number(h['property_alarm_üstü']);\n  let sinyal = 'Normal';\n  if (Number.isFinite(alt) && alt > 0 && sonFiyat <= alt) sinyal = 'Alt Sınır';\n  else if (Number.isFinite(ust) && ust > 0 && sonFiyat >= ust) sinyal = 'Üst Sınır';\n  const onceki = h['property_fiyat_sinyali'] || 'Normal';\n  sonuc.push({ json: {\n    pageUrl: h.url, hisse: h.name, sonFiyat,\n    gunlukDegisimYuzde: Math.round(Number(d[2]) * 100) / 100,\n    hacim: Number(d[4]), rsi: d[5] == null ? null : Math.round(Number(d[5]) * 100) / 100,\n    alarmAlti: Number.isFinite(alt) ? alt : null, alarmUstu: Number.isFinite(ust) ? ust : null,\n    fiyatSinyali: sinyal, oncekiSinyal: onceki,\n    yeniAlarm: sinyal !== 'Normal' && sinyal !== onceki,\n    fiyatKontrolTarihi: new Date().toISOString(), gun: bugun\n  } });\n}\nreturn sonuc;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -86,66 +94,8 @@
         672,
         0
       ],
-      "id": "269fcf08-6a15-4b4a-a85d-f7415e9627a2",
-      "name": "Code in JavaScript"
-    },
-    {
-      "parameters": {
-        "pageId": {
-          "__rl": true,
-          "value": "={{ $json.pageUrl }}",
-          "mode": "url"
-        },
-        "title": "={{ $json.hisse + ' Fiyat Alarmı - ' + $json.fiyatSinyali }}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.notion",
-      "typeVersion": 3,
-      "position": [
-        1120,
-        0
-      ],
-      "id": "8809d0d1-49fe-4302-8f07-1f22475b8ac7",
-      "name": "Create a page",
-      "credentials": {
-        "notionApi": {
-          "id": "REPLACE_ME",
-          "name": "Notion account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 3
-          },
-          "conditions": [
-            {
-              "id": "14b6ab32-8c41-4485-bb08-a7e05e6f1007",
-              "leftValue": "={{ $json.fiyatSinyali }}",
-              "rightValue": "Normal",
-              "operator": {
-                "type": "string",
-                "operation": "notEquals"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        896,
-        0
-      ],
-      "id": "2c37d741-b684-4cec-a8c7-aa8f6a0b2c2d",
-      "name": "If"
+      "id": "b7e1-0015-4a1b-9c2d-01a25294ffdd",
+      "name": "Sinyal Hesapla"
     },
     {
       "parameters": {
@@ -168,7 +118,11 @@
             },
             {
               "key": "Fiyat Kontrol Tarihi|date",
-              "range": "={{ $json.fiyatKontrolTarihi }}"
+              "date": "={{ $json.fiyatKontrolTarihi }}"
+            },
+            {
+              "key": "RSI 14|number",
+              "numberValue": "={{ $json.rsi }}"
             }
           ]
         },
@@ -177,76 +131,155 @@
       "type": "n8n-nodes-base.notion",
       "typeVersion": 3,
       "position": [
-        1168,
-        144
+        896,
+        -96
       ],
-      "id": "77d67035-50d6-4719-aa93-57163e29d4ee",
-      "name": "Update a database page",
+      "id": "b7e1-0016-4a1b-9c2d-01a25294ffdd",
+      "name": "Fiyatı Güncelle",
       "credentials": {
         "notionApi": {
           "id": "REPLACE_ME",
           "name": "Notion account"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2-0017-4a1b-9c2d-01a25294ffdd",
+              "leftValue": "={{ $json.yeniAlarm }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        96
+      ],
+      "id": "b7e1-0018-4a1b-9c2d-01a25294ffdd",
+      "name": "Yeni Alarm mı"
+    },
+    {
+      "parameters": {
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.pageUrl }}",
+          "mode": "url"
+        },
+        "title": "={{ $json.hisse + ' · ' + $json.fiyatSinyali + ' · ' + $json.sonFiyat + ' TL · ' + $json.gun }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        96
+      ],
+      "id": "8809d0d1-49fe-4302-8f07-1f22475b8ac7",
+      "name": "Alarm Sayfası Oluştur",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "id": "e3c1a7d2-0000-4b1b-9c2d-00e0060bdbf8",
+      "name": "Elle Çalıştır"
     }
   ],
   "connections": {
-    "Schedule Trigger": {
+    "Seans Saatlerinde": {
       "main": [
         [
           {
-            "node": "isse Temel Analiz",
+            "node": "İzlenen Hisseler",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "isse Temel Analiz": {
+    "İzlenen Hisseler": {
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "TradingView Fiyatları",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "HTTP Request": {
+    "TradingView Fiyatları": {
       "main": [
         [
           {
-            "node": "Code in JavaScript",
+            "node": "Sinyal Hesapla",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Code in JavaScript": {
+    "Sinyal Hesapla": {
       "main": [
         [
           {
-            "node": "If",
+            "node": "Fiyatı Güncelle",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Yeni Alarm mı",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "If": {
+    "Yeni Alarm mı": {
       "main": [
         [
           {
-            "node": "Create a page",
+            "node": "Alarm Sayfası Oluştur",
             "type": "main",
             "index": 0
           }
-        ],
+        ]
+      ]
+    },
+    "Elle Çalıştır": {
+      "main": [
         [
           {
-            "node": "Update a database page",
+            "node": "İzlenen Hisseler",
             "type": "main",
             "index": 0
           }
@@ -257,7 +290,8 @@
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "errorWorkflow": "ERROR_WORKFLOW_ID (n8n Hata Bildirimi → Notion)"
   },
   "active": false,
   "tags": [],

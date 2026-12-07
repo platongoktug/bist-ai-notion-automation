@@ -1,0 +1,561 @@
+{
+  "name": "Gün Sonu Raporu → Notion",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 18 * * 1-5"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b7e1-0020-4a1b-9c2d-01a25294ffe0",
+      "name": "Seans Kapanışı"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/YOUR_HISSE_DATABASE_ID/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ page_size: 100, filter: { property: 'İzleme Aktif', checkbox: { equals: true } } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "b7e1-0021-4a1b-9c2d-01a25294ffe0",
+      "name": "Hisseleri Getir",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/YOUR_PORTFOY_DATABASE_ID/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ page_size: 100, filter: { property: 'Aktif', checkbox: { equals: true } } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "b7e1-0022-4a1b-9c2d-01a25294ffe0",
+      "name": "Portföyü Getir",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/YOUR_GUNDEM_DATABASE_ID/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ page_size: 100, filter: { and: [ { property: 'Yayın Tarihi', date: { on_or_after: $now.minus({ hours: 24 }).toISO() } }, { property: 'Kategori', select: { equals: 'Borsa' } } ] } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "b7e1-0023-4a1b-9c2d-01a25294ffe0",
+      "name": "Bugünkü Haberler",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/YOUR_HISSE_DATABASE_ID/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ page_size: 100, filter: { and: [ { property: 'Son Güncelleme', date: { on_or_after: $now.minus({ hours: 24 }).toISO() } }, { property: 'Analiz Durumu', status: { equals: 'Tamamlandı' } } ] } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "b7e1-0024-4a1b-9c2d-01a25294ffe0",
+      "name": "Bugünkü Analizler",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = p => (p?.title || p?.rich_text || []).map(x => x.plain_text).join('').trim().toUpperCase();\nconst hisseler = ($('Hisseleri Getir').first().json.results || []).map(r => ({ id: r.id, kod: t(r.properties['Hisse']), sinyal: r.properties['Fiyat Sinyali']?.select?.name || 'Normal', puan: r.properties['Temel Analiz Puanı']?.number ?? null }));\nconst portfoy = ($('Portföyü Getir').first().json.results || []).map(r => ({ id: r.id, kod: t(r.properties['Hisse']), adet: r.properties['Adet']?.number || 0, alis: r.properties['Alış Fiyatı']?.number || 0 }));\nconst kodlar = [...new Set([...hisseler.map(h => h.kod), ...portfoy.map(p => p.kod)].filter(Boolean))];\nif (!kodlar.length) return [];\nreturn [{ json: { kodlar, hisseler, portfoy } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "b7e1-0025-4a1b-9c2d-01a25294ffe0",
+      "name": "Hisse Listesini Hazırla"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://scanner.tradingview.com/turkey/scan",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ symbols: { tickers: $json.kodlar.map(k => 'BIST:' + k), query: { types: [] } }, columns: ['name','close','change','volume','RSI','SMA50','SMA200'] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "b7e1-0026-4a1b-9c2d-01a25294ffe0",
+      "name": "Kapanış Verileri",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const { hisseler, portfoy } = $('Hisse Listesini Hazırla').first().json;\nconst tv = {};\nfor (const r of ($input.first().json.data || [])) tv[r.d[0]] = { kapanis: r.d[1], degisim: r.d[2], hacim: r.d[3], rsi: r.d[4], sma50: r.d[5], sma200: r.d[6] };\nconst r2 = v => (v == null || !Number.isFinite(Number(v))) ? null : Math.round(Number(v) * 100) / 100;\nconst bugun = $now.toFormat('yyyy-MM-dd');\n\nconst gecmis = hisseler.filter(h => tv[h.kod]).map(h => ({ kod: h.kod, sayfaId: h.id, ...Object.fromEntries(Object.entries(tv[h.kod]).map(([k, v]) => [k, r2(v)])) }));\n\nlet toplamDeger = 0, toplamDun = 0, toplamMaliyet = 0;\nconst pRows = portfoy.filter(p => tv[p.kod] && p.adet > 0).map(p => {\n  const f = Number(tv[p.kod].kapanis), deg = Number(tv[p.kod].degisim) || 0;\n  const deger = p.adet * f, maliyet = p.adet * p.alis, dun = deger / (1 + deg / 100);\n  toplamDeger += deger; toplamDun += dun; toplamMaliyet += maliyet;\n  return { id: p.id, kod: p.kod, sonFiyat: r2(f), maliyet: r2(maliyet), deger: r2(deger), kz: r2(deger - maliyet), kzYuzde: maliyet ? Math.round((deger / maliyet - 1) * 10000) / 10000 : null };\n});\npRows.forEach(r => r.agirlik = toplamDeger ? Math.round(r.deger / toplamDeger * 10000) / 10000 : null);\nconst portfoyGunluk = toplamDun ? Math.round((toplamDeger / toplamDun - 1) * 10000) / 10000 : null;\n\nconst alarmlar = hisseler.filter(h => h.sinyal && h.sinyal !== 'Normal').map(h => h.kod + ' (' + h.sinyal + ')');\nconst haberler = ($('Bugünkü Haberler').first().json.results || []).map(r => ({\n  baslik: (r.properties['Haber']?.title || []).map(x => x.plain_text).join(''),\n  onem: r.properties['Önem']?.select?.name || 'Orta' }));\nconst onemli = haberler.filter(h => h.onem === 'Yüksek');\nconst analizler = ($('Bugünkü Analizler').first().json.results || []).map(r =>\n  (r.properties['Hisse']?.title || []).map(x => x.plain_text).join('') + ': ' + (r.properties['Temel Analiz Puanı']?.number ?? '-') + '/100');\nconst enCok = [...gecmis].filter(g => g.degisim != null).sort((a, b) => b.degisim - a.degisim);\n\nconst baglam = [\n  'Tarih: ' + bugun,\n  'İzlenen hisselerin günlük değişimi: ' + (enCok.map(g => g.kod + ' %' + g.degisim + (g.rsi != null ? ' (RSI ' + g.rsi + ')' : '')).join(', ') || 'veri yok'),\n  'Aktif fiyat alarmları: ' + (alarmlar.join(', ') || 'yok'),\n  'Portföy: ' + (pRows.length ? 'değer ' + r2(toplamDeger) + ' TL, maliyet ' + r2(toplamMaliyet) + ' TL, günlük %' + r2((portfoyGunluk ?? 0) * 100) : 'portföy kaydı yok'),\n  'Bugün tamamlanan analizler: ' + (analizler.join(', ') || 'yok'),\n  'Son 24 saatteki borsa haberleri (' + haberler.length + ', yüksek önemli ' + onemli.length + '): ' + haberler.slice(0, 15).map(h => '[' + h.onem + '] ' + h.baslik).join(' | ')\n].join('\\n');\n\nreturn [{ json: { bugun, gecmis, portfoy: pRows, toplamDeger: r2(toplamDeger), portfoyGunluk, alarmSayisi: alarmlar.length, onemliHaber: onemli.length, baglam, alarmlar, analizler } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "b7e1-0027-4a1b-9c2d-01a25294ffe0",
+      "name": "Gün Sonunu Hesapla"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "gecmis",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        -192
+      ],
+      "id": "b7e1-0028-4a1b-9c2d-01a25294ffe0",
+      "name": "Geçmişi Böl"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/pages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parent: { database_id: 'YOUR_FIYAT_GECMISI_DATABASE_ID' }, properties: {\n      'Kayıt': { title: [{ text: { content: $json.kod + ' · ' + $('Gün Sonunu Hesapla').first().json.bugun } }] },\n      'Hisse Kodu': { rich_text: [{ text: { content: $json.kod } }] },\n      'Hisse': { relation: [{ id: $json.sayfaId }] },\n      'Tarih': { date: { start: $('Gün Sonunu Hesapla').first().json.bugun } },\n      'Kapanış': { number: $json.kapanis }, 'Değişim Yüzde': { number: $json.degisim }, 'Hacim': { number: $json.hacim },\n      'RSI 14': { number: $json.rsi }, 'SMA 50': { number: $json.sma50 }, 'SMA 200': { number: $json.sma200 }\n    } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        -192
+      ],
+      "id": "b7e1-0029-4a1b-9c2d-01a25294ffe0",
+      "name": "Fiyat Geçmişine Yaz",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "portfoy",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "b7e1-0030-4a1b-9c2d-01a25294ffe0",
+      "name": "Portföyü Böl"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.notion.com/v1/pages/\" + $json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: {\n      'Son Fiyat': { number: $json.sonFiyat }, 'Maliyet': { number: $json.maliyet }, 'Güncel Değer': { number: $json.deger },\n      'Kâr Zarar': { number: $json.kz }, 'Kâr Zarar Yüzde': { number: $json.kzYuzde }, 'Portföy Ağırlığı': { number: $json.agirlik },\n      'Son Güncelleme': { date: { start: $now.toISO() } }\n    } }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        0
+      ],
+      "id": "b7e1-0031-4a1b-9c2d-01a25294ffe0",
+      "name": "Portföyü Güncelle",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ model: 'qwen3.5:9b', stream: false, think: false,\n      format: { type: 'object', properties: { baslik: { type: 'string' }, ozet: { type: 'string' }, dikkat: { type: 'array', items: { type: 'string' } } }, required: ['baslik', 'ozet', 'dikkat'] },\n      messages: [\n        { role: 'system', content: 'Sen Türkçe bir piyasa günlüğü asistanısın. Yalnızca verilen verileri kullanarak günün kısa ve tarafsız özetini yaz. Yatırım tavsiyesi, al-sat önerisi veya fiyat tahmini verme. baslik en fazla 80 karakter; ozet 3-5 cümle; dikkat alanında yarın takip edilmeye değer en fazla 5 madde.' },\n        { role: 'user', content: $json.baglam }\n      ], options: { temperature: 0.2, num_predict: 700 } }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1792,
+        192
+      ],
+      "id": "b7e1-0032-4a1b-9c2d-01a25294ffe0",
+      "name": "Qwen Gün Sonu Özeti",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $('Gün Sonunu Hesapla').first().json;\nlet a = {};\ntry { a = JSON.parse(String($input.first().json.message?.content ?? '').replace(/^\\`\\`\\`(json)?\\s*/i, '').replace(/\\s*\\`\\`\\`$/, '')); } catch (e) { a = {}; }\nconst baslik = (a.baslik && String(a.baslik).trim()) || ('Gün sonu · ' + g.bugun);\nconst ozet = (a.ozet && String(a.ozet).trim()) || 'YZ özeti üretilemedi; ayrıntılar aşağıda.';\nconst dikkat = Array.isArray(a.dikkat) ? a.dikkat.slice(0, 5).map(String) : [];\nconst para = s => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ text: { content: String(s).slice(0, 1900) } }] } });\nconst h2 = s => ({ object: 'block', type: 'heading_2', heading_2: { rich_text: [{ text: { content: s } }] } });\nconst li = s => ({ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: [{ text: { content: String(s).slice(0, 1900) } }] } });\nconst children = [\n  para(ozet),\n  ...(dikkat.length ? [h2('Yarın dikkat'), ...dikkat.map(li)] : []),\n  h2('Fiyat alarmları'), ...(g.alarmlar.length ? g.alarmlar.map(li) : [para('Aktif alarm yok.')]),\n  h2('Bugün tamamlanan analizler'), ...(g.analizler.length ? g.analizler.map(li) : [para('Yok.')]),\n  h2('Veri'), para(g.baglam),\n  para('Bu sayfa otomatik oluşturuldu; yatırım tavsiyesi değildir.')\n];\nreturn [{ json: { body: { parent: { database_id: 'YOUR_GUNLUK_OZET_DATABASE_ID' }, properties: {\n  'Özet': { title: [{ text: { content: baslik.slice(0, 120) } }] },\n  'Tarih': { date: { start: g.bugun } },\n  'Alarm Sayısı': { number: g.alarmSayisi },\n  'Önemli Haber Sayısı': { number: g.onemliHaber },\n  'Portföy Değeri': { number: g.toplamDeger || null },\n  'Portföy Günlük Yüzde': { number: g.portfoyGunluk },\n  'YZ Özeti': { rich_text: [{ text: { content: ozet.slice(0, 1990) } }] }\n}, children } } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        192
+      ],
+      "id": "b7e1-0033-4a1b-9c2d-01a25294ffe0",
+      "name": "Özeti Hazırla"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/pages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        192
+      ],
+      "id": "b7e1-0034-4a1b-9c2d-01a25294ffe0",
+      "name": "Günlük Özeti Yaz",
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "id": "e3c1a7d2-0000-4b1b-9c2d-00000000a000",
+      "name": "Elle Çalıştır"
+    }
+  ],
+  "connections": {
+    "Seans Kapanışı": {
+      "main": [
+        [
+          {
+            "node": "Hisseleri Getir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hisseleri Getir": {
+      "main": [
+        [
+          {
+            "node": "Portföyü Getir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Portföyü Getir": {
+      "main": [
+        [
+          {
+            "node": "Bugünkü Haberler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bugünkü Haberler": {
+      "main": [
+        [
+          {
+            "node": "Bugünkü Analizler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bugünkü Analizler": {
+      "main": [
+        [
+          {
+            "node": "Hisse Listesini Hazırla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hisse Listesini Hazırla": {
+      "main": [
+        [
+          {
+            "node": "Kapanış Verileri",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kapanış Verileri": {
+      "main": [
+        [
+          {
+            "node": "Gün Sonunu Hesapla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gün Sonunu Hesapla": {
+      "main": [
+        [
+          {
+            "node": "Geçmişi Böl",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Portföyü Böl",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Qwen Gün Sonu Özeti",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Geçmişi Böl": {
+      "main": [
+        [
+          {
+            "node": "Fiyat Geçmişine Yaz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Portföyü Böl": {
+      "main": [
+        [
+          {
+            "node": "Portföyü Güncelle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qwen Gün Sonu Özeti": {
+      "main": [
+        [
+          {
+            "node": "Özeti Hazırla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Özeti Hazırla": {
+      "main": [
+        [
+          {
+            "node": "Günlük Özeti Yaz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elle Çalıştır": {
+      "main": [
+        [
+          {
+            "node": "Hisseleri Getir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "ERROR_WORKFLOW_ID (n8n Hata Bildirimi → Notion)",
+    "timezone": "Europe/Istanbul"
+  },
+  "active": false,
+  "tags": [],
+  "pinData": {}
+}

@@ -1,6 +1,7 @@
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n
+    # pinned on purpose: upgrade deliberately, after a backup (scripts/backup.ps1)
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.35.7}
     container_name: n8n
     restart: unless-stopped
     ports:
@@ -9,7 +10,8 @@ services:
       - TZ=${TZ:-Europe/Istanbul}
       - GENERIC_TIMEZONE=${TZ:-Europe/Istanbul}
       - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
-      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      # 5 min per Code node run; set explicitly because the default will drop to 60 s
+      - N8N_RUNNERS_TASK_TIMEOUT=300
     extra_hosts:
       # lets workflows reach Ollama running on the host machine
       - "host.docker.internal:host-gateway"

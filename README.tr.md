@@ -2,7 +2,7 @@
 
 [English](README.md) · **Türkçe**
 
-Borsa İstanbul (BIST) hisselerini ve piyasa haberlerini takip edip her şeyi Notion'a yazan, kendi bilgisayarında çalışan bir otomasyon sistemi. Docker içinde **n8n** ile çalışır, verileri **yerel bir dil modeliyle (Ollama üzerinden Qwen)** yorumlar ve **Notion**'ı hem pano hem kontrol paneli olarak kullanır.
+Borsa İstanbul (BIST) hisselerini, kişisel portföyü ve piyasa haberlerini takip edip her şeyi Notion'a yazan, kendi bilgisayarında çalışan bir otomasyon sistemi. Docker içinde **n8n** ile çalışır, yorumlar için **yerel bir dil modeli (Ollama üzerinden Qwen 3.5 9B)** kullanır ve **Notion**'ı hem pano hem kontrol paneli olarak kullanır.
 
 Ücretli API ya da bulut yapay zekâsı yok: piyasa verileri açık kaynaklardan gelir, model senin makinende çalışır.
 
@@ -10,73 +10,75 @@ Borsa İstanbul (BIST) hisselerini ve piyasa haberlerini takip edip her şeyi No
 
 ## Ne yapıyor?
 
-| Workflow | Tetikleyici | Ne olur |
+| Workflow | Zamanlama | Ne olur |
 |---|---|---|
-| **Hisse Temel Analiz → Notion** | 6 saatte bir | Notion'da *Analiz Talebi = ✓* ve *Analiz Durumu = Bekliyor* olan satırları alır; TradingView'dan fiyat, piyasa değeri, F/K, PD/DD, FD/FAVÖK, ROE ve net kâr marjını çeker; kural tabanlı puan (0–100) ve risk seviyesi hesaplar; Qwen'den yapılandırılmış JSON ile kısa ve ihtiyatlı bir yorum ister, doğrular ve Notion'a geri yazar. |
-| **BIST Fiyat Alarmı → Notion** | Saatte bir | İzlenen her hissenin son fiyatını alt/üst alarm seviyeleriyle karşılaştırır ve *Fiyat Sinyali*'ni günceller (Normal / Alt Alarm / Üst Alarm). |
-| **Borsa Haber Takibi → Notion** | RSS, saatlik | Borsa İstanbul, BIST 100, KAP, SPK ve TCMB başlıklarını Google News'ten çeker; Notion'daki kayıtlarla karşılaştırıp yalnızca yenileri ekler. |
-| **Investing Hisse Haberleri → Notion** | RSS, saatlik | Investing.com hisse haberleri; kaydetmeden önce Qwen kısa özet ve önem derecesi yazar. |
-| **Haber Takibi → Notion** | RSS, saatlik | Genel yapay zekâ haberlerini aynı haber veritabanına ekler. |
-| **n8n Hata Bildirimi → Notion** | Hata tetikleyici | Herhangi bir workflow hata verirse Notion'da görev açar; sistem sessizce bozulmaz. |
+| **Hisse Temel Analiz** | 6 saatte bir | Notion'da işaretlediğin her hisse için değerleme, kârlılık, RSI ve 50/200 günlük ortalamaları çeker; F/K, PD/DD ve ROE'yi **sektör medyanlarıyla** karşılaştırır; kural tabanlı puan (0–100) ve risk seviyesi hesaplar; Qwen'den ihtiyatlı ve yapılandırılmış bir yorum ister, doğrular, Notion'a yazar ve bir **X paylaşım taslağı** kaydeder. Hata olursa satır takılı kalmaz; durum `Hata` olur ve sebebi yazılır. |
+| **BIST Fiyat Alarmı** | Hafta içi 10:05–18:05, saatlik | İzlenen tüm hisseler için tek istek; fiyat, RSI ve sinyali günceller, alarm sayfasını **yalnızca sinyal değiştiğinde** açar. |
+| **Gün Sonu Raporu** | Hafta içi 18:30 | Günün kapanışını **Fiyat Geçmişi**'ne yazar, **Portföy**'de kâr/zarar ve ağırlıkları günceller, alarmlar, tamamlanan analizler, haberler ve Qwen özetiyle bir **Günlük Özet** sayfası oluşturur. |
+| **Borsa Haber Takibi** | RSS, saatlik | Borsa İstanbul, BIST 100, KAP, SPK, TCMB başlıkları; bağlantıya göre tekrarları eler. |
+| **Investing Hisse Haberleri** | RSS, saatlik | Investing.com hisse haberleri; doğrulanmış Qwen özeti, etki ve önem derecesiyle. |
+| **Haber Takibi** | RSS, saatlik | Genel yapay zekâ haberleri. |
+| **n8n Hata Bildirimi** | Hata tetikleyici | Hata veren her workflow Notion'da görev olarak açılır. |
 
 ## Mimari
 
 ```
- TradingView scanner ─┐                         ┌─> Notion: Hisse Temel Analiz
- Google News / RSS ───┼──> n8n (Docker) ──┬─────┼─> Notion: Gündem (haberler)
-                      │                   │     └─> Notion: Görevler (hatalar)
-                      │                   ▼
-                      │        Bilgisayardaki Ollama (qwen3.5:4b)
-                      │        http://host.docker.internal:11434
+ TradingView scanner ─┐                               ┌─> Hisse Temel Analiz ─┐
+ Google News / RSS ───┼──> n8n (Docker) ─────┬────────┼─> Fiyat Geçmişi      │
+                      │                      │        ├─> Portföy             ├─ Notion
+                      │                      ▼        ├─> Günlük Özet         │
+                      │   Bilgisayardaki Ollama (qwen3.5:9b) ├─> X Taslakları  │
+                      │   host.docker.internal:11434    └─> Gündem, Görevler ┘
 ```
 
 Tasarım tercihleri:
 
-- **Puan kurallarla, yorum yapay zekâyla.** Temel analiz puanı ve risk seviyesi Code node'undaki sabit kurallardan gelir. Qwen yalnızca yorumu yazar ve puanı değiştirmeden döndürmesi istenir; böylece sayılar tekrarlanabilir kalır.
-- **Yapılandırılmış çıktı.** Ollama'nın `format` JSON şeması ve ardından doğrulama adımı; model geçersiz çıktı verirse Notion'a çöp yazmak yerine hata verir.
-- **Kontrol paneli Notion.** Analiz istemek için bir kutucuğu işaretlemen yeterli; durum *Bekliyor → Veri Toplanıyor → Tamamlandı* şeklinde ilerler.
-- **Hatalar kayıt altında.** Ayrı bir hata workflow'u, hataları Notion'a görev olarak düşer.
+- **Sayılar kurallardan, cümleler modelden.** Puan, risk, sektör medyanları ve portföy hesapları model çağrılmadan *önce* Code node'larında hesaplanır; Qwen bunları yalnızca açıklar, değiştiremez.
+- **Yapılandırılmış ve doğrulanmış çıktı.** Ollama'nın JSON şeması ve ardından doğrulama adımı. Analizde geçersiz yanıt satırı `Hata` yapar; haberlerde haber yine kaydedilir, yalnızca özetsiz.
+- **Kontrol paneli Notion.** Analiz için *Analiz Talebi*'ni, takip için *İzleme Aktif*'i işaretle; portföy için *Portföy* tablosuna satır ekle.
+- **Sessiz alarmlar.** Alarm, sinyal her değiştiğinde bir kez ve yalnızca seans saatlerinde gelir.
+- **Hiçbir şey sessizce bozulmaz.** Tüm zamanlanmış workflow'lar hata workflow'una bağlı.
 
 ## Kullanılan teknolojiler
 
-n8n · Docker · Ollama · Qwen 3.5 (4B, Q4_K_M) · Notion API · TradingView scanner · RSS · JavaScript
+n8n 2.35 · Docker · Ollama · Qwen 3.5 9B · Notion API · TradingView scanner · RSS · JavaScript · PowerShell
 
 ## Kurulum
 
-**Gerekenler:** Docker Desktop, [Ollama](https://ollama.com), bir Notion hesabı.
+**Gerekenler:** Docker Desktop, [Ollama](https://ollama.com), bir Notion hesabı. 9B model için ~8 GB VRAM'li bir ekran kartı yeterli (4B model de çalışır).
 
-1. **Modeli indir**
-   ```bash
-   ollama pull qwen3.5:4b
-   ```
-2. **n8n'i başlat**
-   ```bash
-   cp .env.example .env      # N8N_ENCRYPTION_KEY değerini doldur
-   docker compose up -d
-   ```
-   http://localhost:5678 adresini açıp sahip hesabını oluştur.
-3. [docs/notion-schema.md](docs/notion-schema.md) dosyasındaki **Notion veritabanlarını oluştur** ve bir Notion entegrasyonuyla paylaş ([nasıl yapılır](https://developers.notion.com/docs/create-a-notion-integration)).
-4. **Workflow'ları içe aktar**
+1. Modeli indir: `ollama pull qwen3.5:9b`
+2. n8n'i başlat: `docker compose up -d`, ardından http://localhost:5678 adresinde sahip hesabını oluştur.
+3. [docs/notion-schema.md](docs/notion-schema.md) dosyasındaki Notion veritabanlarını oluştur ve bir Notion entegrasyonuyla paylaş ([nasıl yapılır](https://developers.notion.com/docs/create-a-notion-integration)).
+4. `workflows/*.json` içindeki `YOUR_..._ID` yer tutucularını kendi veritabanı ID'lerinle değiştir (eşleşme tablosu şema dosyasında), sonra içe aktar:
    ```bash
    docker exec n8n n8n import:workflow --separate --input=/workflows
    ```
-5. n8n'de bir **Notion API** credential'ı ekle; her workflow'daki Notion node'larında bu credential'ı ve kendi veritabanlarını seç (`YOUR_NOTION_DATABASE_ID` yazan yerler).
-6. Workflow'ları aktif et.
+5. n8n'de bir **Notion API** credential'ı ekle, Notion kullanan her Notion/HTTP node'unda seç, *n8n Hata Bildirimi*'ni hata workflow'u olarak ayarla ve workflow'ları aktif et.
+
+## Bakım
+
+```powershell
+scripts\backup.ps1            # n8n_data volume'ünü ~/Backups/n8n'e yedekler (son 8'i tutar)
+scripts\export-workflows.ps1  # n8n'den dışa aktarır ve temizleyip ./workflows'a yazar
+```
+
+`export-workflows.ps1` credential'ları, e-postaları ve Notion ID'lerini temizler (ID'lerini git'e girmeyen `notion-ids.local.json` dosyasında yer tutuculara eşle); kişisel bir şey kalırsa işlemi durdurur.
 
 ## Klasör yapısı
 
 ```
-workflows/            dışa aktarılmış n8n workflow'ları (credential ve ID'ler temizlendi)
-docs/notion-schema.md workflow'ların beklediği Notion alanları
-docker-compose.yml    bilgisayardaki Ollama'ya erişebilen n8n servisi
-.env.example          ortam değişkenleri
+workflows/            temizlenmiş n8n workflow'ları
+docs/notion-schema.md Notion veritabanları ve alanları
+scripts/              yedekleme, dışa aktarma ve temizleme betikleri
+docker-compose.yml    sürümü sabitlenmiş, Ollama'ya erişebilen n8n servisi
 ```
 
 ## Yol haritası
 
-- Temel analize KAP'tan resmî bilanço verilerini eklemek
-- Göreli değerleme için sektör ortalamaları
-- Notion'da haftalık özet sayfası
+- Temel analize KAP'tan resmî bilanço verileri
+- Fiyat geçmişinden grafikler
+- İsteğe bağlı Telegram bildirimleri
 
 ## Lisans
 

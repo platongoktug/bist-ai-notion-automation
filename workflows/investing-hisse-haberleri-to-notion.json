@@ -29,16 +29,16 @@
           "value": "YOUR_NOTION_DATABASE_ID",
           "mode": "id"
         },
-        "title": "={{ $('Filter').first().json.title }}",
+        "title": "={{ $('Filter').item.json.title }}",
         "propertiesUi": {
           "propertyValues": [
             {
               "key": "Kaynak|url",
-              "urlValue": "={{ $('Filter').first().json.link }}"
+              "urlValue": "={{ $('Filter').item.json.link }}"
             },
             {
               "key": "Yayın Tarihi|date",
-              "date": "={{ $('Filter').first().json.isoDate }}"
+              "date": "={{ $('Filter').item.json.isoDate }}"
             },
             {
               "key": "Kategori|select",
@@ -50,11 +50,11 @@
             },
             {
               "key": "YZ Özeti|rich_text",
-              "textContent": "={{ (() => {\n  const analiz = JSON.parse($json.message.content);\n  return 'Özet: ' + analiz.ozet +\n    '\\nEtki: ' + analiz.etki +\n    '\\nEtkilenenler: ' + analiz.etkilenenler +\n    '\\nGerekçe: ' + analiz.gerekce;\n})() }}"
+              "textContent": "={{ $json.yzOzeti }}"
             },
             {
               "key": "Önem|select",
-              "selectValue": "={{ JSON.parse($json.message.content).onem }}"
+              "selectValue": "={{ $json.onem }}"
             }
           ]
         },
@@ -187,8 +187,10 @@
         "url": "http://host.docker.internal:11434/api/chat",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ ({\n  model: 'qwen3.5:4b',\n  stream: false,\n  think: false,\n  format: {\n    type: 'object',\n    properties: {\n      ozet: {\n        type: 'string'\n      },\n      etki: {\n        type: 'string',\n        enum: ['Olumlu', 'Olumsuz', 'Nötr']\n      },\n      etkilenenler: {\n        type: 'string'\n      },\n      onem: {\n        type: 'string',\n        enum: ['Düşük', 'Orta', 'Yüksek']\n      },\n      gerekce: {\n        type: 'string'\n      }\n    },\n    required: ['ozet', 'etki', 'etkilenenler', 'onem', 'gerekce'],\n    additionalProperties: false\n  },\n  messages: [\n    {\n      role: 'system',\n      content: 'Sen Türkçe finans haberlerini analiz eden tarafsız bir karar destek asistanısın. Yalnızca verilen başlık ve metni kullan; dış doğrulama yapma, bilgi uydurma ve yatırım tavsiyesi verme. Hiçbir alanı boş bırakma. Metin başlıkla aynıysa veya ayrıntı yoksa özette başlığı sade ve anlaşılır tek cümle olarak yeniden yaz. Etkilenen şirket açıkça belirtilmiyorsa başlığa göre ilgili sektör, BIST şirketleri veya genel piyasa yaz. Yeterli kanıt yoksa etkiyi Nötr ve önemi Orta seç. Gerekçede analiz yalnızca başlığa dayanıyorsa bunu açıkça belirt.'\n    },\n    {\n      role: 'user',\n      content:\n        'Başlık: ' + $('Filter').first().json.title +\n        '\\nMetin: ' +\n        (\n          $('Filter').first().json.contentSnippet ||\n          $('Filter').first().json.content ||\n          $('Filter').first().json.title\n        )\n    }\n  ]\n}) }}",
-        "options": {}
+        "jsonBody": "={{ ({\n  model: 'qwen3.5:9b',\n  stream: false,\n  think: false,\n  format: {\n    type: 'object',\n    properties: {\n      ozet: {\n        type: 'string'\n      },\n      etki: {\n        type: 'string',\n        enum: ['Olumlu', 'Olumsuz', 'Nötr']\n      },\n      etkilenenler: {\n        type: 'string'\n      },\n      onem: {\n        type: 'string',\n        enum: ['Düşük', 'Orta', 'Yüksek']\n      },\n      gerekce: {\n        type: 'string'\n      }\n    },\n    required: ['ozet', 'etki', 'etkilenenler', 'onem', 'gerekce'],\n    additionalProperties: false\n  },\n  messages: [\n    {\n      role: 'system',\n      content: 'Sen Türkçe finans haberlerini analiz eden tarafsız bir karar destek asistanısın. Yalnızca verilen başlık ve metni kullan; dış doğrulama yapma, bilgi uydurma ve yatırım tavsiyesi verme. Hiçbir alanı boş bırakma. Metin başlıkla aynıysa veya ayrıntı yoksa özette başlığı sade ve anlaşılır tek cümle olarak yeniden yaz. Etkilenen şirket açıkça belirtilmiyorsa başlığa göre ilgili sektör, BIST şirketleri veya genel piyasa yaz. Yeterli kanıt yoksa etkiyi Nötr ve önemi Orta seç. Gerekçede analiz yalnızca başlığa dayanıyorsa bunu açıkça belirt.'\n    },\n    {\n      role: 'user',\n      content:\n        'Başlık: ' + $('Filter').item.json.title +\n        '\\nMetin: ' +\n        (\n          $('Filter').item.json.contentSnippet ||\n          $('Filter').item.json.content ||\n          $('Filter').item.json.title\n        )\n    }\n  ]\n}) }}",
+        "options": {
+          "timeout": 180000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -197,7 +199,22 @@
         48
       ],
       "id": "02e61fe4-86f9-4a58-9ac1-120bfff99064",
-      "name": "Qwen Haber Analizi"
+      "name": "Qwen Haber Analizi",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Qwen çıktısını doğrula; bozuksa haberi yine kaydet ama özetsiz\nconst etkiler = ['Olumlu', 'Olumsuz', 'Nötr'], onemler = ['Düşük', 'Orta', 'Yüksek'];\nlet a = {};\ntry {\n  const ham = String($json.message?.content ?? '').replace(/^\\`\\`\\`(json)?\\s*/i, '').replace(/\\s*\\`\\`\\`$/, '').trim();\n  a = JSON.parse(ham);\n} catch (e) { a = {}; }\nconst gecerli = a.ozet && String(a.ozet).trim().length > 5;\nconst ozet = gecerli\n  ? ['Özet: ' + a.ozet, 'Etki: ' + (etkiler.includes(a.etki) ? a.etki : 'Nötr'), 'Etkilenenler: ' + (a.etkilenenler || '-'), 'Gerekçe: ' + (a.gerekce || '-')].join('\\n')\n  : 'YZ özeti üretilemedi (model yanıtı geçersiz veya zaman aşımı).';\nreturn { json: { yzOzeti: ozet.slice(0, 1990), onem: onemler.includes(a.onem) ? a.onem : 'Orta' } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        208
+      ],
+      "id": "b7e1-0019-4a1b-9c2d-01a25294ffde",
+      "name": "Haber Çıktısını Doğrula"
     }
   ],
   "connections": {
@@ -249,6 +266,17 @@
       "main": [
         [
           {
+            "node": "Haber Çıktısını Doğrula",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Haber Çıktısını Doğrula": {
+      "main": [
+        [
+          {
             "node": "Create a database page",
             "type": "main",
             "index": 0
@@ -262,7 +290,7 @@
     "binaryMode": "separate",
     "availableInMCP": false,
     "timeSavedMode": "fixed",
-    "errorWorkflow": "Vqsyt3YE6pWkuOO8",
+    "errorWorkflow": "ERROR_WORKFLOW_ID (n8n Hata Bildirimi → Notion)",
     "callerPolicy": "workflowsFromSameOwner",
     "timeSavedPerExecution": 3
   },
