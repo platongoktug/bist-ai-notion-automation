@@ -65,22 +65,12 @@ scripts\export-workflows.ps1  # export from n8n and sanitize into ./workflows
 
 `export-workflows.ps1` removes credentials, e-mails and Notion IDs (map your IDs to placeholders in an untracked `notion-ids.local.json`) and refuses to finish if anything personal is left.
 
-## Agent skill (no n8n needed)
+## Standalone version
 
-[`skill/`](skill/) is a standalone version for AI coding agents (Claude Code, Codex, Cursor…):
-type a BIST or US ticker and get a sourced snapshot from TradingView, Yahoo Finance,
-İş Yatırım, KAP and SEC EDGAR, with a transparent rule-based score. Python standard library
-only, no Docker, no local model, no Notion.
-
-```bash
-python3 skill/scripts/snapshot.py THYAO --format md
-python3 skill/scripts/snapshot.py --market us AAPL --format md
-python3 skill/scripts/snapshot.py --index BIST30 --sort pe --format md
-python3 skill/scripts/snapshot.py THYAO AAPL --format html --out report.html
-```
-
-Also: quarterly figures with YoY and TTM, watchlists, BIST index screens, change tracking
-between runs and an HTML report with charts. See [skill/README.md](skill/README.md).
+The same idea without n8n, Docker or a local model lives in its own repository:
+[stock-snapshot-skill](https://github.com/platongoktug/stock-snapshot-skill). It is a
+point-and-click local app, a command-line tool and an agent skill for BIST and US stocks
+(official statements, quarterly figures, index screens, change tracking, charts).
 
 ## Repository layout
 
@@ -89,12 +79,11 @@ workflows/            sanitized n8n workflows
 docs/notion-schema.md Notion databases and properties
 scripts/              backup, export and sanitize helpers
 docker-compose.yml    pinned n8n service with access to Ollama on the host
-skill/                standalone agent skill (SKILL.md) for BIST + US snapshots
 ```
 
 ## Roadmap
 
-- Use the skill's statement data (İş Yatırım / KAP) in the n8n fundamentals step
+- Use official statement data (İş Yatırım / KAP) in the n8n fundamentals step
 - Charts from the price history
 - Optional Telegram notifications
 
