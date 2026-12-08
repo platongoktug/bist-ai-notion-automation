@@ -75,9 +75,12 @@ only, no Docker, no local model, no Notion.
 ```bash
 python3 skill/scripts/snapshot.py THYAO --format md
 python3 skill/scripts/snapshot.py --market us AAPL --format md
+python3 skill/scripts/snapshot.py --index BIST30 --sort pe --format md
+python3 skill/scripts/snapshot.py THYAO AAPL --format html --out report.html
 ```
 
-See [skill/README.md](skill/README.md).
+Also: quarterly figures with YoY and TTM, watchlists, BIST index screens, change tracking
+between runs and an HTML report with charts. See [skill/README.md](skill/README.md).
 
 ## Repository layout
 

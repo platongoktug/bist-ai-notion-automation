@@ -75,9 +75,15 @@ Yalnızca Python standart kütüphanesi; Docker, yerel model veya Notion gerekme
 ```bash
 python3 skill/scripts/snapshot.py THYAO --format md --lang tr
 python3 skill/scripts/snapshot.py --market us AAPL --format md
+python3 skill/scripts/snapshot.py --index BIST30 --sort pe --format md --lang tr   # endeks taraması
+python3 skill/scripts/snapshot.py --watchlist listem.txt --format csv --out liste.csv
+python3 skill/scripts/snapshot.py THYAO --track --changes 7 --format md --lang tr  # zaman içinde takip
+python3 skill/scripts/snapshot.py THYAO AAPL --format html --out rapor.html        # grafikli rapor
 ```
 
-Ayrıntılar: [skill/README.md](skill/README.md).
+Ayrıca: yıllık karşılaştırmalı ve son 12 ay (TTM) toplamlı çeyreklik veriler, izleme listesi,
+BIST endeks taraması (bileşenler Borsa İstanbul'un açık dosyasından), çalıştırmalar arası
+değişim takibi ve grafikli HTML rapor. Ayrıntılar: [skill/README.md](skill/README.md).
 
 ## Klasör yapısı
 
