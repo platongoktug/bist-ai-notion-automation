@@ -65,6 +65,13 @@ scripts\export-workflows.ps1  # export from n8n and sanitize into ./workflows
 
 `export-workflows.ps1` removes credentials, e-mails and Notion IDs (map your IDs to placeholders in an untracked `notion-ids.local.json`) and refuses to finish if anything personal is left.
 
+## Standalone version
+
+The same idea without n8n, Docker or a local model lives in its own repository:
+[stock-snapshot-skill](https://github.com/platongoktug/stock-snapshot-skill). It is a
+point-and-click local app, a command-line tool and an agent skill for BIST and US stocks
+(official statements, quarterly figures, index screens, change tracking, charts).
+
 ## Repository layout
 
 ```
@@ -76,7 +83,7 @@ docker-compose.yml    pinned n8n service with access to Ollama on the host
 
 ## Roadmap
 
-- Official financial statements from KAP for the fundamentals step
+- Use official statement data (İş Yatırım / KAP) in the n8n fundamentals step
 - Charts from the price history
 - Optional Telegram notifications
 

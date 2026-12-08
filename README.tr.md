@@ -65,6 +65,13 @@ scripts\export-workflows.ps1  # n8n'den dışa aktarır ve temizleyip ./workflow
 
 `export-workflows.ps1` credential'ları, e-postaları ve Notion ID'lerini temizler (ID'lerini git'e girmeyen `notion-ids.local.json` dosyasında yer tutuculara eşle); kişisel bir şey kalırsa işlemi durdurur.
 
+## Bağımsız sürüm
+
+Aynı fikrin n8n, Docker ve yerel model gerektirmeyen sürümü ayrı bir repoda:
+[stock-snapshot-skill](https://github.com/platongoktug/stock-snapshot-skill). BIST ve ABD
+hisseleri için tıklayarak kullanılan yerel bir uygulama, komut satırı aracı ve ajan skill'i
+(resmî mali tablolar, çeyreklik veriler, endeks taraması, değişim takibi, grafikler).
+
 ## Klasör yapısı
 
 ```
@@ -76,7 +83,7 @@ docker-compose.yml    sürümü sabitlenmiş, Ollama'ya erişebilen n8n servisi
 
 ## Yol haritası
 
-- Temel analize KAP'tan resmî bilanço verileri
+- Resmî bilanço verilerini (İş Yatırım / KAP) n8n temel analiz adımında kullanmak
 - Fiyat geçmişinden grafikler
 - İsteğe bağlı Telegram bildirimleri
 
