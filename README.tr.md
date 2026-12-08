@@ -65,6 +65,20 @@ scripts\export-workflows.ps1  # n8n'den dışa aktarır ve temizleyip ./workflow
 
 `export-workflows.ps1` credential'ları, e-postaları ve Notion ID'lerini temizler (ID'lerini git'e girmeyen `notion-ids.local.json` dosyasında yer tutuculara eşle); kişisel bir şey kalırsa işlemi durdurur.
 
+## Ajan skill'i (n8n gerekmez)
+
+[`skill/`](skill/) klasörü yapay zekâ kodlama ajanları (Claude Code, Codex, Cursor…) için
+bağımsız bir sürüm: BIST veya ABD hisse kodunu yazarsın; TradingView, Yahoo Finance,
+İş Yatırım, KAP ve SEC EDGAR'dan kaynaklı bir özet ve şeffaf, kural tabanlı bir puan çıkar.
+Yalnızca Python standart kütüphanesi; Docker, yerel model veya Notion gerekmez.
+
+```bash
+python3 skill/scripts/snapshot.py THYAO --format md --lang tr
+python3 skill/scripts/snapshot.py --market us AAPL --format md
+```
+
+Ayrıntılar: [skill/README.md](skill/README.md).
+
 ## Klasör yapısı
 
 ```
@@ -72,11 +86,12 @@ workflows/            temizlenmiş n8n workflow'ları
 docs/notion-schema.md Notion veritabanları ve alanları
 scripts/              yedekleme, dışa aktarma ve temizleme betikleri
 docker-compose.yml    sürümü sabitlenmiş, Ollama'ya erişebilen n8n servisi
+skill/                BIST + ABD özetleri için bağımsız ajan skill'i (SKILL.md)
 ```
 
 ## Yol haritası
 
-- Temel analize KAP'tan resmî bilanço verileri
+- Skill'in bilanço verilerini (İş Yatırım / KAP) n8n temel analiz adımında kullanmak
 - Fiyat geçmişinden grafikler
 - İsteğe bağlı Telegram bildirimleri
 
